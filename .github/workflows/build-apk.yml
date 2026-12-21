@@ -38,10 +38,12 @@ jobs:
         run: npm install --legacy-peer-deps
 
       - name: Restore optional Firebase config from secret
-        if: ${{ secrets.FIREBASE_APPLET_CONFIG != '' }}
         env:
           FIREBASE_CONFIG_JSON: ${{ secrets.FIREBASE_APPLET_CONFIG }}
-        run: printf '%s' "$FIREBASE_CONFIG_JSON" > firebase-applet-config.json
+        run: |
+          if [ -n "$FIREBASE_CONFIG_JSON" ]; then
+            printf '%s' "$FIREBASE_CONFIG_JSON" > firebase-applet-config.json
+          fi
 
       - name: Build web application
         run: npm run build
