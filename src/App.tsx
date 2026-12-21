@@ -200,7 +200,11 @@ export default function App() {
         </nav>
 
         <div className="p-4 border-t border-[#EDF2EF] dark:border-[#232F2A] space-y-3">
-          {store.user ? (
+          {!store.isFirebaseConfigured ? (
+            <p className="text-[11px] text-[#6A7E75] dark:text-[#869B92] leading-relaxed">
+              ذخیره‌سازی آفلاین روی دستگاه شما فعال است.
+            </p>
+          ) : store.user ? (
             <div className="space-y-2.5">
               <div className="text-xs">
                 <div className="font-medium text-[#1C2924] dark:text-[#E7EFEA] truncate">
@@ -283,22 +287,24 @@ export default function App() {
             </button>
 
             {/* Mobile Account / Sync Trigger */}
-            <button
-              type="button"
-              onClick={() => setAccountSheetOpen(true)}
-              aria-label="حساب کاربری و همگام‌سازی"
-              className={`lg:hidden min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-colors shrink-0 ${
-                store.user
-                  ? 'text-[#2D6A5B] dark:text-[#6EC2A9] bg-[#E6F2EE]/70 dark:bg-[#1E2F2A]/70'
-                  : 'text-[#52665E] dark:text-[#96AAA1] hover:bg-[#EDF2EF] dark:hover:bg-[#1E2824]'
-              }`}
-            >
-              {store.user ? (
-                <UserCircle2 className="w-5 h-5" />
-              ) : (
-                <Cloud className="w-5 h-5" />
-              )}
-            </button>
+            {store.isFirebaseConfigured && (
+              <button
+                type="button"
+                onClick={() => setAccountSheetOpen(true)}
+                aria-label="حساب کاربری و همگام‌سازی"
+                className={`lg:hidden min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-colors shrink-0 ${
+                  store.user
+                    ? 'text-[#2D6A5B] dark:text-[#6EC2A9] bg-[#E6F2EE]/70 dark:bg-[#1E2F2A]/70'
+                    : 'text-[#52665E] dark:text-[#96AAA1] hover:bg-[#EDF2EF] dark:hover:bg-[#1E2824]'
+                }`}
+              >
+                {store.user ? (
+                  <UserCircle2 className="w-5 h-5" />
+                ) : (
+                  <Cloud className="w-5 h-5" />
+                )}
+              </button>
+            )}
           </div>
         </header>
 

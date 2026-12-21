@@ -15,7 +15,14 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  isFirebaseConfigured,
+  OperationType,
+} from '../firebase';
 import {
   type DailyTask,
   type NewTaskInput,
@@ -249,6 +256,13 @@ export function useTaskStore() {
 
   // Listen to Firebase Auth state
   useEffect(() => {
+    if (!auth || !db) {
+      setAuthReady(true);
+      setUserDocReady(false);
+      return;
+    }
+
+    const firestore = db;
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
@@ -264,7 +278,7 @@ export function useTaskStore() {
       // Ensure parent /users/{uid} document exists before accessing subcollections
       const userPath = `users/${nextUser.uid}`;
       try {
-        const userRef = doc(db, 'users', nextUser.uid);
+        const userRef = doc(firestore, 'users', nextUser.uid);
         const snap = await getDoc(userRef);
         if (!snap.exists()) {
           await setDoc(userRef, {
@@ -296,20 +310,21 @@ export function useTaskStore() {
   // Subscribe to Firestore tasks & widgets once authenticated and parent user doc exists
   const uid = user?.uid ?? null;
   useEffect(() => {
-    if (!authReady || !uid || !userDocReady) return;
+    if (!authReady || !uid || !userDocReady || !db) return;
+    const firestore = db;
 
     setLoadingData(true);
     const tasksPath = `users/${uid}/tasks`;
     const widgetsPath = `users/${uid}/widgets`;
 
     const tasksQuery = query(
-      collection(db, 'users', uid, 'tasks'),
+      collection(firestore, 'users', uid, 'tasks'),
       where('ownerId', '==', uid),
       limit(500)
     );
 
     const widgetsQuery = query(
-      collection(db, 'users', uid, 'widgets'),
+      collection(firestore, 'users', uid, 'widgets'),
       where('ownerId', '==', uid),
       limit(30)
     );
@@ -383,7 +398,7 @@ export function useTaskStore() {
   const setTheme = useCallback(
     async (nextTheme: 'light' | 'dark') => {
       setThemeState(nextTheme);
-      if (uid && userDocReady) {
+      if (uid && userDocReady && db) {
         const path = `users/${uid}`;
         try {
           await updateDoc(doc(db, 'users', uid), {
@@ -403,6 +418,7 @@ export function useTaskStore() {
   }, [theme, setTheme]);
 
   const signInWithGoogle = useCallback(async () => {
+    if (!auth) return;
     setAuthBusy(true);
     setAuthError(null);
     try {
@@ -418,6 +434,7 @@ export function useTaskStore() {
   }, []);
 
   const signOutUser = useCallback(async () => {
+    if (!auth) return;
     setAuthBusy(true);
     try {
       await signOut(auth);
@@ -441,7 +458,7 @@ export function useTaskStore() {
         return false;
       }
 
-      if (uid && userDocReady) {
+      if (uid && userDocReady && db) {
         const path = `users/${uid}/tasks`;
         try {
           await addDoc(collection(db, 'users', uid, 'tasks'), {
@@ -495,7 +512,7 @@ export function useTaskStore() {
       const nextCompleted = !task.completed;
       const nextCompletedAt = nextCompleted ? new Date().toISOString() : '';
 
-      if (uid && userDocReady) {
+      if (uid && userDocReady && db) {
         const path = `users/${uid}/tasks/${task.id}`;
         try {
           await updateDoc(doc(db, 'users', uid, 'tasks', task.id), {
@@ -525,7 +542,7 @@ export function useTaskStore() {
   const toggleTaskArchive = useCallback(
     async (task: DailyTask) => {
       const nextArchived = !task.archived;
-      if (uid && userDocReady) {
+      if (uid && userDocReady && db) {
         const path = `users/${uid}/tasks/${task.id}`;
         try {
           await updateDoc(doc(db, 'users', uid, 'tasks', task.id), {
@@ -557,7 +574,7 @@ export function useTaskStore() {
       const category = sanitizeCategory(input.category);
       const priority = sanitizePriority(input.priority);
 
-      if (uid && userDocReady) {
+      if (uid && userDocReady && db) {
         const path = `users/${uid}/tasks/${taskId}`;
         try {
           await updateDoc(doc(db, 'users', uid, 'tasks', taskId), {
@@ -599,7 +616,7 @@ export function useTaskStore() {
 
   const restoreTaskToDate = useCallback(
     async (task: DailyTask, jalaliDate: string, gregorianDate: string) => {
-      if (uid && userDocReady) {
+      if (uid && userDocReady && db) {
         const path = `users/${uid}/tasks/${task.id}`;
         try {
           await updateDoc(doc(db, 'users', uid, 'tasks', task.id), {
@@ -639,7 +656,7 @@ export function useTaskStore() {
 
   const deleteTask = useCallback(
     async (taskId: string) => {
-      if (uid && userDocReady) {
+      if (uid && userDocReady && db) {
         const path = `users/${uid}/tasks/${taskId}`;
         try {
           await deleteDoc(doc(db, 'users', uid, 'tasks', taskId));
@@ -658,7 +675,7 @@ export function useTaskStore() {
   );
 
   const importLocalTasksToCloud = useCallback(async () => {
-    if (!uid || !userDocReady) return 0;
+    if (!uid || !userDocReady || !db) return 0;
     const localItems = readLocalTasks();
     if (localItems.length === 0) return 0;
 
@@ -713,7 +730,7 @@ export function useTaskStore() {
         Math.min(VALIDATION_LIMITS.WIDGET_MAX_TASKS_MAX, Math.round(input.maxTasks))
       );
 
-      if (uid && userDocReady) {
+      if (uid && userDocReady && db) {
         const path = `users/${uid}/widgets`;
         try {
           await addDoc(collection(db, 'users', uid, 'widgets'), {
@@ -764,7 +781,7 @@ export function useTaskStore() {
 
   const deleteWidgetPreset = useCallback(
     async (widgetId: string) => {
-      if (uid && userDocReady) {
+      if (uid && userDocReady && db) {
         const path = `users/${uid}/widgets/${widgetId}`;
         try {
           await deleteDoc(doc(db, 'users', uid, 'widgets', widgetId));
@@ -783,6 +800,7 @@ export function useTaskStore() {
   );
 
   return {
+    isFirebaseConfigured,
     user,
     authReady,
     authBusy,
