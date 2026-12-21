@@ -1,0 +1,243 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprints (Synchronized with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'theme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'theme', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && data.theme is string
+        && data.theme.size() <= 10
+        && data.theme in ['light', 'dark']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyTask(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'notes', 'category', 'priority',
+          'jalaliDate', 'gregorianDate', 'completed', 'archived',
+          'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'notes', 'category', 'priority',
+          'jalaliDate', 'gregorianDate', 'completed', 'archived',
+          'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.notes is string
+        && data.notes.size() <= 600
+        && data.category is string
+        && data.category.size() <= 20
+        && data.category in ['شخصی', 'کاری', 'مطالعه', 'سلامت', 'خرید']
+        && data.priority is string
+        && data.priority.size() <= 20
+        && data.priority in ['کم', 'متوسط', 'زیاد']
+        && data.jalaliDate is string
+        && data.jalaliDate.size() == 10
+        && data.jalaliDate.matches('^1[34][0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && data.gregorianDate is string
+        && data.gregorianDate.size() == 10
+        && data.gregorianDate.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && data.completed is bool
+        && data.archived is bool
+        && data.completedAt is string
+        && data.completedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWidgetPreset(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'widgetType', 'size', 'theme', 'accent',
+          'maxTasks', 'showDate', 'showProgress', 'showCopyButton',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'widgetType', 'size', 'theme', 'accent',
+          'maxTasks', 'showDate', 'showProgress', 'showCopyButton',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.widgetType is string
+        && data.widgetType.size() <= 20
+        && data.widgetType in ['tasks', 'progress', 'compact']
+        && data.size is string
+        && data.size.size() <= 10
+        && data.size in ['sm', 'md', 'lg']
+        && data.theme is string
+        && data.theme.size() <= 10
+        && data.theme in ['auto', 'light', 'dark', 'glass']
+        && data.accent is string
+        && data.accent.size() <= 15
+        && data.accent in ['sage', 'ocean', 'slate', 'ochre']
+        && data.maxTasks is int
+        && data.maxTasks >= 1
+        && data.maxTasks <= 15
+        && data.showDate is bool
+        && data.showProgress is bool
+        && data.showCopyButton is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Theme
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']) ||
+          // Action: Update Display Name & Theme
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'theme', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: /users/{userId}/tasks/{taskId}
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidDailyTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidDailyTask(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action: Toggle completion
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedAt', 'updatedAt']) ||
+            // Action: Toggle archive
+            incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'updatedAt']) ||
+            // Action: Edit task details
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'category', 'priority', 'jalaliDate', 'gregorianDate', 'updatedAt']) ||
+            // Action: Restore archived or past task to another date
+            incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'completed', 'completedAt', 'jalaliDate', 'gregorianDate', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Subcollection: /users/{userId}/widgets/{widgetId}
+      match /widgets/{widgetId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(widgetId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(widgetId)
+          && isValidWidgetPreset(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(widgetId)
+          && isValidWidgetPreset(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action: Update widget configuration
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'widgetType', 'size', 'theme', 'accent',
+              'maxTasks', 'showDate', 'showProgress', 'showCopyButton', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(widgetId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

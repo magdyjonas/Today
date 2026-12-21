@@ -1,0 +1,6 @@
+{
+  "name": "آرام‌کار — مدیریت کارهای روزانه",
+  "description": "اپلیکیشن فارسی و آرامش‌بخش برای مدیریت کارهای روزانه با تقویم هجری شمسی، تم دارک، قابلیت کپی هر تسک، آرشیو، گزارش عملکرد روزانه تا سالانه و ویجت‌ساز",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

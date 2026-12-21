@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F6F8F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111715" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>امروز — مدیریت کارهای روزانه</title>
+    <meta
+      name="description"
+      content="اپلیکیشن فارسی و آرامش‌بخش برای مدیریت کارهای روزانه با تقویم هجری شمسی، تم دارک، قابلیت کپی هر تسک، آرشیو، گزارش عملکرد روزانه تا سالانه و ویجت‌ساز"
+    />
+    <meta property="og:title" content="امروز — مدیریت کارهای روزانه" />
+    <meta
+      property="og:description"
+      content="اپلیکیشن فارسی و آرامش‌بخش برای مدیریت کارهای روزانه با تقویم هجری شمسی، تم دارک، قابلیت کپی هر تسک، آرشیو، گزارش عملکرد روزانه تا سالانه و ویجت‌ساز"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('aramkar_theme');
+          if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F6F8F7] text-[#1C2924] dark:bg-[#111715] dark:text-[#E7EFEA] antialiased selection:bg-[#2D6A5B]/20 dark:selection:bg-[#56A891]/25">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
