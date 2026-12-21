@@ -38,18 +38,26 @@ jobs:
           fi
 
       - name: Install web dependencies
-        run: bun install
+        run: |
+          bun install
+          bun add react-is
 
-      - name: Restore optional Firebase config from secret
+      - name: Ensure Firebase and Capacitor configs exist
         env:
           FIREBASE_CONFIG_JSON: ${{ secrets.FIREBASE_APPLET_CONFIG }}
         run: |
           if [ -n "$FIREBASE_CONFIG_JSON" ]; then
             printf '%s' "$FIREBASE_CONFIG_JSON" > firebase-applet-config.json
+          elif [ ! -f firebase-applet-config.json ]; then
+            printf '{}' > firebase-applet-config.json
+          fi
+
+          if [ ! -f capacitor.config.json ]; then
+            printf '{"appId":"com.emrooz.tasks","appName":"امروز","webDir":"dist","server":{"androidScheme":"https"}}\n' > capacitor.config.json
           fi
 
       - name: Build web application
-        run: npm run build
+        run: bun run build
 
       - name: Add Capacitor Android platform
         env:
@@ -57,8 +65,8 @@ jobs:
         run: |
           bun add @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           rm -rf android
-          npx cap add android
-          npx cap sync android
+          ./node_modules/.bin/cap add android
+          ./node_modules/.bin/cap sync android
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 
       - name: Build Android APK
