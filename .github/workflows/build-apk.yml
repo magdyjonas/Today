@@ -20,6 +20,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
@@ -35,7 +38,7 @@ jobs:
           fi
 
       - name: Install web dependencies
-        run: npm install --legacy-peer-deps
+        run: bun install
 
       - name: Restore optional Firebase config from secret
         env:
@@ -52,7 +55,7 @@ jobs:
         env:
           CI: 'true'
         run: |
-          npm install --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          bun add @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           rm -rf android
           npx cap add android
           npx cap sync android
